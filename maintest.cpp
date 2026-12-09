@@ -1,5 +1,7 @@
 #include "Infinite_XO.h"
 #include "Numerical_XO.h"
+#include "SUS_XO.h"
+#include "Four_XO.h"
 using namespace std;
 
 void play_NXO(){
@@ -20,17 +22,34 @@ void play_IXO(){
     engine.run();
 }
 
+void play_SUSXO(){
+    auto boardptr = std::make_shared<SUSXOBoard>();
+    auto ui       = std::make_shared<SUSXOConsole>();
+    auto players  = ui->setup_players();
 
+    auto engine   = bgf::GameEngine<char>(boardptr, players, ui);
+    engine.run();
+}
+
+void play_FourXO(){
+    auto boardptr = std::make_shared<FourXOBoard>();
+    auto ui       = std::make_shared<FourXOConsole>();
+    auto players  = ui->setup_players();
+
+    auto engine   = bgf::GameEngine<char>(boardptr, players, ui);
+    engine.run();
+}
 
 int main()
 {
     while(true){
         cout << "1. for Numerical XO\n"
              << "2. for Ininity XO\n"
-             << "3. Exit\n";
+             << "3. for SUS XO\n"
+             << "4. for Four XO\n";
 
         int choice;
-        while(!(cin >> choice) || choice > 2 || choice < 1){
+        while(!(cin >> choice) || choice > 4 || choice < 1){
             cout << "Invaild input\n";
             cin.clear();
             cin.ignore(numeric_limits<streamsize>::max(), '\n');
@@ -47,7 +66,13 @@ int main()
                 break;
 
             case 3:
-                return 0;
+                play_SUSXO();
+                break;
+
+            case 4:
+                play_FourXO();
+                break;
+
             default:
                 break;
         }
