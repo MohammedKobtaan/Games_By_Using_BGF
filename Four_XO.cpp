@@ -1,4 +1,4 @@
-#include "Four_XO.h"
+#include "Classes.h"
 
 FourXOBoard::FourXOBoard() : bgf::Board<char>(6, 7, ' '){}
 
@@ -50,6 +50,15 @@ bool FourXOBoard::is_win(const bgf::Player<char>& player) const{
         }
     }
 
+    //reverse diagonal
+    for(int x=0 ; x<3 ; x++){
+        for(int y=3 ; y<7 ; y++){
+            if(board[x][y] == symbol && board[x+1][y-1] == symbol && board[x+2][y-2] == symbol && board[x+3][y-3] == symbol){
+                return true;
+            }
+        }
+    }
+
     return false;
 }
 
@@ -64,7 +73,7 @@ std::vector<bgf::Move<char>> FourXOBoard::get_valid_moves(char symbol) const {
     for(int y=0 ; y<7 ; y++){
         for(int x=5 ; x>=0 ; x--){
             if(board[x][y] == ' '){
-                moves.push_back(bgf::Move(x, y, 'O'));
+                moves.push_back(bgf::Move(x, y, symbol));
                 break;
             }
         }
@@ -78,18 +87,29 @@ FourXOConsole::FourXOConsole() : bgf::ConsoleUI<char>(3){}
 
 
 std::array<std::shared_ptr<bgf::Player<char>>, 2> FourXOConsole::setup_players() {
-    std::string name = prompt_player_name("player X");
+    auto create_player = [this](const std::string& label, char symbol) -> std::shared_ptr<bgf::Player<char>> {
+        std::string name = prompt_player_name(label);
+        bgf::PlayerType type = prompt_player_type(label);
+
+        switch (type) {
+        case bgf::PlayerType::RANDOM:
+            return std::make_shared<bgf::RandomPlayer<char>>(name, symbol);
+        case bgf::PlayerType::HUMAN:
+        default:
+            return std::make_shared<bgf::Player<char>>(name, symbol, bgf::PlayerType::HUMAN);
+        }
+    };
 
     return {
-        std::make_shared<bgf::Player<char>>(name, 'X', bgf::PlayerType::HUMAN),
-        std::make_shared<bgf::RandomPlayer<char>>("opponent", 'O')
+        create_player("Player X", 'X'),
+        create_player("Player O", 'O')
     };
 }
 
 std::optional<bgf::Move<char>> FourXOConsole::get_human_move(const bgf::Player<char>& player) {
     int x, y;
     
-    display_message("you play with letter S.\nEnter the position x and y respectively.\n");
+    display_message("Enter the position x and y respectively.\n");
 
     while(!(std::cin >> x >> y) || x>5 || x<0 || y>6 || y<0){
         display_message("Wrong input try again");
@@ -97,7 +117,7 @@ std::optional<bgf::Move<char>> FourXOConsole::get_human_move(const bgf::Player<c
         std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
     }
 
-    return bgf::Move(x, y, 'X');
+    return bgf::Move(x, y, player.get_symbol());
 }
 
 
@@ -116,4 +136,6 @@ void FourXOConsole::display_board_matrix(const std::vector<std::vector<char>>& m
         }
         std::cout << "\n -----------------------------\n";
     }
+
+    std::cout << std::endl;
 }

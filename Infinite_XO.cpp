@@ -1,4 +1,4 @@
-#include "Infinite_XO.h"
+#include "Classes.h"
 
 IXOBoard::IXOBoard() : bgf::Board<char>(3, 3, char{}) {}
 
@@ -86,12 +86,22 @@ IXOConsole::IXOConsole() : bgf::ConsoleUI<char>(3){}
 
 
 std::array<std::shared_ptr<bgf::Player<char>>, 2> IXOConsole::setup_players(){
+    auto create_player = [this](const std::string& label, char symbol) -> std::shared_ptr<bgf::Player<char>> {
+        std::string name = prompt_player_name(label);
+        bgf::PlayerType type = prompt_player_type(label);
 
-    std::string name = prompt_player_name("player X");
+        switch (type) {
+        case bgf::PlayerType::RANDOM:
+            return std::make_shared<bgf::RandomPlayer<char>>(name, symbol);
+        case bgf::PlayerType::HUMAN:
+        default:
+            return std::make_shared<bgf::Player<char>>(name, symbol, bgf::PlayerType::HUMAN);
+        }
+    };
 
     return {
-        std::make_shared<bgf::Player<char>>(name, 'X', bgf::PlayerType::HUMAN),
-        std::make_shared<bgf::RandomPlayer<char>>("Opponent", 'O')
+        create_player("Player X", 'X'),
+        create_player("Player O", 'O')
     };
 }
 
@@ -106,5 +116,5 @@ std::optional<bgf::Move<char>> IXOConsole::get_human_move(const bgf::Player<char
         std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
     }
 
-    return bgf::Move(x, y, 'X');
+    return bgf::Move(x, y, player.get_symbol());
 }

@@ -1,4 +1,4 @@
-#include "SUS_XO.h"
+#include "Classes.h"
 
 SUSXOBoard::SUSXOBoard() : bgf::Board<char>(3, 3, char{}){}
 
@@ -64,11 +64,21 @@ SUSXOConsole::SUSXOConsole() : bgf::ConsoleUI<char>(3){}
 
 
 std::array<std::shared_ptr<bgf::Player<char>>, 2> SUSXOConsole::setup_players() {
-    std::string name = prompt_player_name("player S");
+    auto create = [this](std::string label, char symbol) -> std::shared_ptr<bgf::Player<char>>{
+        std::string name = prompt_player_name(label);
+        bgf::PlayerType type = prompt_player_type(label);
+
+        if(type == bgf::PlayerType::HUMAN){
+            return std::make_shared<bgf::Player<char>>(name, symbol, bgf::PlayerType::HUMAN);
+        } else if (type == bgf::PlayerType::RANDOM){
+            return std::make_shared<bgf::RandomPlayer<char>>(name, symbol);
+        }
+        return std::make_shared<bgf::Player<char>>(name, symbol, bgf::PlayerType::HUMAN);
+    };
 
     return {
-        std::make_shared<bgf::Player<char>>(name, 'S', bgf::PlayerType::HUMAN),
-        std::make_shared<bgf::RandomPlayer<char>>("Opponent", 'U')
+        create("Player S", 'S'),
+        create("Player U", 'U')
     };
 }
 
@@ -76,7 +86,7 @@ std::array<std::shared_ptr<bgf::Player<char>>, 2> SUSXOConsole::setup_players() 
 std::optional<bgf::Move<char>> SUSXOConsole::get_human_move(const bgf::Player<char>& player) {
     int x, y;
     
-    display_message("you play with letter S.\nEnter the position x and y respectively.\n");
+    display_message("Enter the position x and y respectively.\n");
 
     while(!(std::cin >> x >> y) || x>2 || x<0 || y>2 || y<0){
         display_message("Wrong input try again");
@@ -84,5 +94,5 @@ std::optional<bgf::Move<char>> SUSXOConsole::get_human_move(const bgf::Player<ch
         std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
     }
 
-    return bgf::Move(x, y, 'S');
+    return bgf::Move(x, y, player.get_symbol());
 }
