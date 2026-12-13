@@ -130,7 +130,7 @@ bool DXOBoard::is_win(const bgf::Player<char>& player) const {
     char s = player.get_symbol();
 
     const int dirs[4][2] = {{0, 1}, {1, 0}, {1, 1}, {1, -1}};
-    bool has3[4] = {false};
+    bool has3[4] = {false}; bool _4 = false;
     bool has4[4] = {false};
 
     for (int d = 0; d < 4; d++) {
@@ -150,12 +150,18 @@ bool DXOBoard::is_win(const bgf::Player<char>& player) const {
                 int cx = x, cy = y;
                 while (in_bounds(cx, cy) && board[cx][cy] == s) {
                     len++;
-                    cx += dx;
-                    cy += dy;
+                    if((len == 3 && _4) || len == 4){
+                        break;
+                    }
+                    cx+=dx; cy+=dy;
                 }
 
-                if (len == 3) has3[d] = true;
-                else if (len == 4) has4[d] = true;
+                if(len == 4){
+                    has4[d] = true;
+                    _4 = true;
+                } else if (len == 3){
+                    has3[d] = true;
+                }
             }
         }
     }

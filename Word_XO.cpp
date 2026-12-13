@@ -2,26 +2,12 @@
 
 
 WordXOBoard::WordXOBoard() : bgf::Board<char>(3, 3, char{}){
-    std::cout << "Enter word with 3 characters\n";
-    std::string temp;
-    std::string word = "";
+    std::ifstream file("dic.txt");
 
-    while(!(std::cin >> temp) || temp.size() > 3 || temp.size() == 0){
-        std::cout << "WRONG!\n";
-        std::cin.clear();
-        std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+    std::string line;
+    while(std::getline(file, line)){
+        words.insert(line);
     }
-
-    for(char &c : temp){
-        if(c > 96 && c < 123){
-            word += char(c - 32);
-            continue;
-        }
-
-        word += c;
-    }
-
-    set_word(word);
 }
 
 
@@ -34,10 +20,33 @@ bool WordXOBoard::update_board(const bgf::Move<char>& move) {
         return false;
     }
 
-    for(char i : word){
-        if(i == symbol){
-            board[x][y] = symbol;
-            n_moves++;
+    
+    board[x][y] = symbol;
+    n_moves++;
+    return false;
+}
+
+
+bool WordXOBoard::is_win(const bgf::Player<char>& player) const{
+    std::vector<std::string> arr;
+    for(int i=0 ; i<3 ; i++){
+        std::string temp = ""; temp += board[i][0]; temp += board[i][1]; temp += board[i][2];
+        arr.push_back(temp);
+        temp.clear();          temp += board[0][i]; temp += board[1][i]; temp += board[2][i];
+        arr.push_back(temp);
+    }
+
+    std::string temp ="";
+    temp += board[0][0]; temp += board[1][1]; temp += board[2][2];
+    arr.push_back(temp);
+    temp.clear();
+    temp += board[0][2]; temp += board[1][1]; temp += board[2][0];
+    arr.push_back(temp);
+
+
+    for(std::string word : arr){
+        auto it = words.find(word);
+        if(it != words.end()){
             return true;
         }
     }
@@ -46,25 +55,8 @@ bool WordXOBoard::update_board(const bgf::Move<char>& move) {
 }
 
 
-bool WordXOBoard::is_win(const bgf::Player<char>& player) const {
-    for(int i=0 ; i<3 ; i++){
-        if(board[i][0] == word.at(0) && board[i][1] == word.at(1) && board[i][2] == word.at(2) ||
-           board[i][2] == word.at(0) && board[i][1] == word.at(1) && board[i][0] == word.at(2) ||
-           board[0][i] == word.at(0) && board[1][i] == word.at(1) && board[2][i] == word.at(2) ||
-           board[2][i] == word.at(0) && board[1][i] == word.at(1) && board[0][i] == word.at(2)){
-            return true;
-        }
-    }
-
-    return {(board[0][0] == word.at(0) && board[1][1] == word.at(1) && board[2][2] == word.at(2)) ||
-            (board[2][2] == word.at(0) && board[1][1] == word.at(1) && board[0][0] == word.at(2)) ||
-            (board[0][2] == word.at(0) && board[1][1] == word.at(1) && board[2][0] == word.at(2)) ||
-            (board[2][0] == word.at(0) && board[1][1] == word.at(1) && board[0][2] == word.at(2)) };
-}
-
-
-bool WordXOBoard::is_draw(const bgf::Player<char>& player) const {
-    return n_moves == 9 && !is_win(player);
+bool WordXOBoard::is_draw(const bgf::Player<char>& player)const{
+    return n_moves == 9;
 }
 
 
@@ -74,9 +66,9 @@ std::vector<bgf::Move<char>> WordXOBoard::get_valid_moves(char symbol) const {
     for(int x=0 ; x<3 ; x++){
         for(int y=0 ; y<3 ; y++){
             if(board[x][y] == char{}){
-                moves.push_back(bgf::Move<char>(x, y, word.at(0)));
-                moves.push_back(bgf::Move<char>(x, y, word.at(1)));
-                moves.push_back(bgf::Move<char>(x, y, word.at(2)));
+                for(int i=65 ; i<91 ; i++){
+                    moves.push_back(bgf::Move<char>(x, y, char(i)));
+                }
             }
         }
     }
@@ -111,7 +103,7 @@ std::optional<bgf::Move<char>> WordXOConsole::get_human_move(const bgf::Player<c
 
     char symbol;
     
-    display_message("Enter char you want enter and make sure it's in the word\n");
+    display_message("Enter char\n");
 
     while(!(std::cin >> symbol)){
         display_message("Wrong input\n");

@@ -86,8 +86,8 @@ std::optional<bgf::Move<char>> MemoryXOConsole::get_human_move(const bgf::Player
 
     while(!(std::cin >> x >> y)){
         display_message("WRONG!\n");
-        std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
         std::cin.clear();
+        std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
     }
 
     return bgf::Move<char>(x, y, player.get_symbol());

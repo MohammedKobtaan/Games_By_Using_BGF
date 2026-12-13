@@ -14,51 +14,88 @@ bool _5XOBoard::update_board(const bgf::Move<char>& move) {
 
     board[x][y] = symbol;
     n_moves++;
+    check(move);
     return true;
 }
 
 
-bool _5XOBoard::is_win(const bgf::Player<char>& player) const {
-    char symbol = player.get_symbol();
-
-    for(int x=0 ; x<3 ; x++){
-        for(int y=0 ; y<5 ; y++){
-            if(board[x][y] == symbol && board[x+1][y] == symbol && board[x+2][y] == symbol){
-                return true;
-            }
-        }
-    }
+void _5XOBoard::check(const bgf::Move<char>& move){
+    char s = move.get_symbol();
+    int temp = 0;
 
     for(int x=0 ; x<5 ; x++){
         for(int y=0 ; y<3 ; y++){
-            if(board[x][y] == symbol && board[x][y+1] == symbol && board[x][y+2] == symbol){
-                return true;
+            if(board[x][y] == s && board[x][y+1] == s && board[x][y+2] == s){
+                temp++;
+            }
+        }
+    }
+
+    for(int x=0 ; x<3 ; x++){
+        for(int y=0 ; y<5 ; y++){
+            if(board[x][y] == s && board[x+1][y] == s && board[x+2][y] == s){
+                temp++;
             }
         }
     }
 
     for(int x=0 ; x<3 ; x++){
         for(int y=0 ; y<3 ; y++){
-            if(board[x][y] == symbol && board[x+1][y+1] == symbol && board[x+2][y+2] == symbol){
-                return true;
+            if(board[x][y] == s && board[x+1][y+1] == s && board[x+2][y+2] == s){
+                temp++;
             }
         }
     }
 
     for(int x=0 ; x<3 ; x++){
         for(int y=2 ; y<5 ; y++){
-            if(board[x][y] == symbol && board[x+1][y-1] == symbol && board[x+2][y-2] == symbol){
-                return true;
+            if(board[x][y] == s && board[x+1][y-1] == s && board[x+2][y-2] == s){
+                temp++;
             }
         }
     }
 
-    return false;
+
+    if(s == 'X'){
+        count_x = temp;
+    }else{
+        count_o = temp;
+    }
+
+    return;
 }
 
 
-bool _5XOBoard::is_draw(const bgf::Player<char>& player) const {
-    return n_moves == 24 && !is_win(player);
+bool _5XOBoard::is_win(const bgf::Player<char>& player) const{
+    if(n_moves != 24){
+        return false;
+    }
+
+    char s = player.get_symbol();
+
+    if(s == 'X'){
+        return count_x > count_o;
+    }else{
+        return count_o > count_x;
+    }
+}
+
+
+bool _5XOBoard::is_draw(const bgf::Player<char>& player)const{
+    return n_moves == 24 && count_o == count_x;
+}
+
+
+bool _5XOBoard::is_lose(const bgf::Player<char>& player) const{
+    if(n_moves != 24){return false;}
+
+    char s = player.get_symbol();
+
+    if(s == 'O'){
+        return count_x > count_o;
+    }else{
+        return count_o > count_x;
+    }
 }
 
 

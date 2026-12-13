@@ -13,35 +13,78 @@ bool SUSXOBoard::update_board(const bgf::Move<char>& move) {
 
     board[x][y] = symbol;
     n_moves++;
+    check(move);
     return true;
 }
 
 
-bool SUSXOBoard::is_win(const bgf::Player<char>& player) const {
+void SUSXOBoard::check(const bgf::Move<char>& move){
+    int temp = 0;
 
-    for(int i=0 ; i<3 ; i++){
-        std::string temp = "";
-        temp += board[i][0]; temp += board[i][1]; temp += board[i][2];
-        std::string temp1 = "";
-        temp1 += board[0][i]; temp1 += board[1][i]; temp1 += board[2][i];
+    for(int x=0 ; x<3 ; x++){
+        if(board[x][0] == 'S' && board[x][1] == 'U' && board[x][2] == 'S'){
+            temp++;
+        }
 
-        if(temp == "SUS" || temp1 == "SUS"){
-            return true;
+        if(board[0][x] == 'S' && board[1][x] == 'U' && board[2][x] == 'S'){
+            temp++;
         }
     }
 
-    std::string temp2 = "", temp3 = "";
+    (board[0][0] == 'S' && board[1][1] == 'U' && board[2][2] == 'S') ? temp++ : temp = temp;
+    (board[0][2] == 'S' && board[1][1] == 'U' && board[2][0] == 'S') ? temp++ : temp = temp;
 
-    temp2 += board[0][0];  temp2 += board[1][1];  temp2 += board[2][2];
-    temp3 += board[0][2];  temp3 += board[1][1];  temp3 += board[2][0];
+    if(temp > last_num){
+        char s = move.get_symbol();
 
+        if(s == 'S'){
+            count_s += (temp-last_num);
+            last_num=temp;
+        }
+        else{
+            count_u += (temp-last_num);
+            last_num=temp;
+        }
+    }
 
-    return (temp2 == "SUS" || temp3 == "SUS");
+    return;
 }
 
 
-bool SUSXOBoard::is_draw(const bgf::Player<char>& player) const {
-    return n_moves == 9 && !is_win(player);   
+bool SUSXOBoard::is_win(const bgf::Player<char>& player) const{
+    if(n_moves != 9){
+        return false;
+    }
+
+    char s = player.get_symbol();
+
+    if(s == 'S'){
+        return count_s > count_u;
+    }else{
+        return count_u > count_s;
+    }
+}
+
+
+bool SUSXOBoard::is_draw(const bgf::Player<char>& player)const {
+    if(n_moves != 9) return false;
+
+    return count_s == count_u;
+}
+
+
+bool SUSXOBoard::is_lose(const bgf::Player<char>& player) const{
+    if(n_moves != 9){
+        return false;
+    }
+
+    char s = player.get_symbol();
+
+    if(s == 'U'){
+        return count_s > count_u;
+    }else{
+        return count_u > count_s;
+    }
 }
 
 

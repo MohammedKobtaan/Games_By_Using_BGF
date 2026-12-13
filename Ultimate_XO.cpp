@@ -4,41 +4,62 @@
 UltimateXOBoard::UltimateXOBoard() : bgf::Board<char>(9, 9, ' '){}
 
 
+bool UltimateXOBoard::is_there_place(int lx, int ly) const{
+    for(int x = lx*3 ; x <= lx*3+2 ; x++){
+        for(int y = ly*3 ; y <= ly*3+2 ; y++){
+            if(board[x][y] == ' ') return true;
+        }
+    }
+
+    return false;
+}
+
+
+char UltimateXOBoard::small_win(int lx, int ly) const{
+    for(char s : {'X', 'O'}){
+        for(int x=lx*3 ; x<=lx*3+2 ; x++){
+            if((board[x][ly*3] == s && board[x][ly*3+1] == s && board[x][ly*3+2] == s) ||
+            (board[lx*3][ly*3+(x-(lx*3))] == s && board[lx*3+1][ly*3+(x-(lx*3))] == s && board[lx*3+2][ly*3+(x-(lx*3))] == s) ){
+                return s;
+            }
+        }
+
+        if((board[lx*3][ly*3] == s && board[lx*3+1][ly*3+1] == s && board[lx*3+2][ly*3+2] == s) ||
+            (board[lx*3][ly*3+2] == s && board[lx*3+1][ly*3+1] == s && board[lx*3+2][ly*3] == s)){
+            return s;
+        }
+    }
+
+    return ' ';
+}
+
+
 bool UltimateXOBoard::update_board(const bgf::Move<char>& move){
     int x = move.get_x();
     int y = move.get_y();
     char symbol = move.get_symbol();
 
-    if(!in_bounds(x, y)){return false;}
+    if(!in_bounds(x, y)) return false;
 
-    if(last_move.get_x() == -1)
-    {
+    if(last_move.get_x() == -1){
         board[x][y] = symbol;
+        last_move = bgf::Move<char>(x%3, y%3, ' ');
         n_moves++;
-        last_move = bgf::Move<char>(x, y, ' ');
         return true;
     }
 
-    int x1 = last_move.get_x();
-    int y1 = last_move.get_y();
+    int lx=last_move.get_x(), ly=last_move.get_y();
 
-    
-    while(x1 > 2){
-        x1 -= 3;
-    }
+    bool target_open = is_there_place(lx, ly) && small_win(lx, ly) == ' ';
+    if(target_open && !(x >= lx*3 && x <= lx*3+2 && y >= ly*3 && y <= ly*3+2)) return false;
+    if(small_win(x/3, y/3) != ' ') return false;
 
-    while(y1 > 2){
-        y1 -= 3;
-    }
-
-    if(!(x >= x1*3 && x <= (x1*3)+2 && y >= y1*3 && y <= (y1*3)+2)){
-        return false;
-    }
 
     if(board[x][y] != ' ') return false;
+
     board[x][y] = symbol;
+    last_move = bgf::Move<char>(x%3, y%3, ' ');
     n_moves++;
-    last_move = bgf::Move<char>(x, y, ' ');
     return true;
 }
 
@@ -46,38 +67,20 @@ bool UltimateXOBoard::update_board(const bgf::Move<char>& move){
 bool UltimateXOBoard::is_win(const bgf::Player<char>& player) const {
     char s = player.get_symbol();
 
-    bool test[3][3] = {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}};
-
     for(int x=0 ; x<3 ; x++){
-        for(int y=0 ; y<3 ; y++){
-            // MAIN
-            for(int x1 = x*3 ; x1 < (x*3)+2 ; x1++){
-                if(board[x1][y*3] == s && board[x1][(y*3)+1] == s && board[x1][(y*3)+2] == s ||
-                   board[y*3][x1] == s && board[(y*3)+1][x1] == s && board[(y*3)+2][x1] == s ){
-                    test[x][y] = true;
-                }
-            }
-
-            test[x][y] = (board[x*3][y*2] == s && board[x*3+1][y*3+1] == s && board[x*3+2][y*3+2] == s ||
-                          board[x*3][y*3+2] == s && board[x*3+1][y*3+1] == s && board[x*3+2][y*3] == s );
-        }
-    }
-
-    for(int x=0 ; x<3 ; x++){
-        if((test[x][0] && test[x][1] && test[x][2] ||
-           test[0][x] && test[1][x] && test[2][x])  ){
+        if((small_win(x, 0) == s && small_win(x, 1) == s && small_win(x, 2) == s) ||
+           (small_win(0, x) == s && small_win(1, x) == s && small_win(2, x) == s) ){
             return true;
         }
     }
 
-
-    return ((test[0][0] && test[1][1] && test[2][2]) || 
-            (test[0][2] && test[1][1] && test[2][0])  );
+    return ((small_win(0, 0) == s && small_win(1, 1) == s && small_win(2, 2) == s) ||
+            (small_win(0, 2) == s && small_win(1, 1) == s && small_win(2, 0) == s) );
 }
 
 
 bool UltimateXOBoard::is_draw(const bgf::Player<char>& player) const{
-    return n_moves == 81;
+    return get_valid_moves(player.get_symbol()).empty();
 }
 
 
@@ -85,31 +88,28 @@ std::vector<bgf::Move<char>> UltimateXOBoard::get_valid_moves(char symbol) const
     std::vector<bgf::Move<char>> moves;
 
     if(last_move.get_x() == -1){
-        for(int x=0 ; x<9 ; x++){
+        for (int x = 0; x<9 ; x++){
             for(int y=0 ; y<9 ; y++){
                 moves.push_back(bgf::Move<char>(x, y, symbol));
             }
         }
-
         return moves;
     }
 
-    int x = last_move.get_x();
-    int y = last_move.get_y();
+    int lx = last_move.get_x(), ly = last_move.get_y();
 
-    while(x > 2){
-        x -= 3;
+    if(is_there_place(lx, ly) && small_win(lx, ly) == ' '){
+        for(int x=lx*3 ; x<=lx*3+2 ; x++){
+            for(int y=ly*3 ; y<=ly*3+2 ; y++){
+                if(board[x][y] == ' ') moves.push_back(bgf::Move<char>(x, y, symbol));
+            }
+        }
     }
 
-    while (y > 2)
-    {
-        y -= 3;
-    }
-
-    for(int x1 = x*3 ; x1 <= x*3+2 ; x1++){
-        for(int y1 = y*3 ; y1 <= y*3+2 ; y1++){
-            if(board[x1][y1] == ' '){
-                moves.push_back(bgf::Move<char>(x1, y1, symbol));
+    else{
+        for(int x=0 ; x<9 ; x++){
+            for(int y=0 ; y<9 ; y++){
+                if(board[x][y] == ' ' && small_win(x/3, y/3) == ' ') moves.push_back(bgf::Move<char>(x, y, symbol));
             }
         }
     }
@@ -173,3 +173,4 @@ void UltimateXOConsole::display_board_matrix(const std::vector<std::vector<char>
         std::cout << '\n';
     }
 }
+

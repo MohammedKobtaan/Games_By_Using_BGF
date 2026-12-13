@@ -24,13 +24,13 @@ bool ObstaclesXOBoard::update_board(const bgf::Move<char>& move){
         return false;
     }
 
-    if(symbol != '#'){
-        make_obstacle();
-    }
 
     board[x][y] = symbol;
     if(symbol == '#') return true;
     n_moves++;
+    if(symbol != '#' && symbol == 'O'){
+        make_obstacle();
+    }
     return true;
 }
 
@@ -75,7 +75,7 @@ bool ObstaclesXOBoard::is_win(const bgf::Player<char>& player) const{
 
 
 bool ObstaclesXOBoard::is_draw(const bgf::Player<char>& player) const {
-    return n_moves == 12;
+    return n_moves == 18;
 }
 
 

@@ -1,16 +1,25 @@
 #pragma once
 #include "BoardGame_Framework.h"
 #include <queue>
+#include <fstream>
+#include <cctype>
+#include <set>
 
 
 //5*5 XO
 class _5XOBoard : public bgf::Board<char>{
+    private:
+        int count_x = 0;
+        int count_o = 0;
+        int last_num = 0;
+
     public:
         _5XOBoard();
-
+        void check(const bgf::Move<char>& move);
         bool update_board(const bgf::Move<char>& move) override ;
         bool is_win(const bgf::Player<char>& player) const override ;
         bool is_draw(const bgf::Player<char>& player) const override ;
+        bool is_lose(const bgf::Player<char>& player) const override ;
         std::vector<bgf::Move<char>> get_valid_moves(char symbol) const override ;
 };
 
@@ -149,13 +158,19 @@ class NXOConsole : public bgf::ConsoleUI<int>{
 
 
 class SUSXOBoard : public bgf::Board<char>{
+    private:
+        int count_s = 0;
+        int count_u = 0;
+        int last_num = 0;
+
     public:
 
         SUSXOBoard();
-
+        void check(const bgf::Move<char>& move);
         bool update_board(const bgf::Move<char>& move) override ;
         bool is_win(const bgf::Player<char>& player) const override ;
         bool is_draw(const bgf::Player<char>& player) const override ;
+        bool is_lose(const bgf::Player<char>& player) const override ;
         std::vector<bgf::Move<char>> get_valid_moves(char symbol) const override ;
 };
 
@@ -170,14 +185,11 @@ class SUSXOConsole : public bgf::ConsoleUI<char>{
 
 
 class WordXOBoard : public bgf::Board<char>{
-    private :
-        std::string word;
+    private:
+        std::set<std::string> words;
 
     public:
         WordXOBoard();
-
-        void set_word(std::string word){this->word = word;}
-        std::string get_word(){return word;}
         bool update_board(const bgf::Move<char>& move) override ;
         bool is_win(const bgf::Player<char>& player) const override ;
         bool is_draw(const bgf::Player<char>& player) const override ;

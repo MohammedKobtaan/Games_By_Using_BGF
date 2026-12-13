@@ -7,7 +7,7 @@ bool NXOBoard::update_board(const bgf::Move<int>& move){
     int y = move.get_y();
     int symbol = move.get_symbol();
 
-    if(!in_bounds(x, y) || board[x][y] != int{} || exist[symbol]){
+    if(!in_bounds(x, y) || board[x][y] != int{} || symbol < 1 || symbol > 9 || exist[symbol]){
         return false;
     }
 
