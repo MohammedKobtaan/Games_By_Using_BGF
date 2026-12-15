@@ -18,36 +18,52 @@ bool SUSXOBoard::update_board(const bgf::Move<char>& move) {
 }
 
 
-void SUSXOBoard::check(const bgf::Move<char>& move){
+int SUSXOBoard::count_sus() const{
     int temp = 0;
 
     for(int x=0 ; x<3 ; x++){
-        if(board[x][0] == 'S' && board[x][1] == 'U' && board[x][2] == 'S'){
-            temp++;
-        }
-
-        if(board[0][x] == 'S' && board[1][x] == 'U' && board[2][x] == 'S'){
-            temp++;
-        }
+        if(board[x][0] == 'S' && board[x][1] == 'U' && board[x][2] == 'S') temp++;
+        if(board[0][x] == 'S' && board[1][x] == 'U' && board[2][x] == 'S') temp++;
     }
 
-    (board[0][0] == 'S' && board[1][1] == 'U' && board[2][2] == 'S') ? temp++ : temp = temp;
-    (board[0][2] == 'S' && board[1][1] == 'U' && board[2][0] == 'S') ? temp++ : temp = temp;
+    if(board[0][0] == 'S' && board[1][1] == 'U' && board[2][2] == 'S') temp++;
+    if(board[0][2] == 'S' && board[1][1] == 'U' && board[2][0] == 'S') temp++;
+
+    return temp;
+}
+
+void SUSXOBoard::check(const bgf::Move<char>& move){
+    int temp = count_sus();
 
     if(temp > last_num){
-        char s = move.get_symbol();
-
-        if(s == 'S'){
-            count_s += (temp-last_num);
-            last_num=temp;
-        }
-        else{
-            count_u += (temp-last_num);
-            last_num=temp;
-        }
+        if(move.get_symbol() == 'S') count_s += (temp - last_num);
+        else                         count_u += (temp - last_num);
+        last_num = temp;
     }
+}
 
-    return;
+
+bool SUSXOBoard::undo_move(const bgf::Move<char>& move){
+    int x = move.get_x();
+    int y = move.get_y();
+
+    if(!in_bounds(x, y) || board[x][y] == char{}) return false;
+
+    int before = count_sus();      // عدد الـ SUS قبل المسح
+    board[x][y] = char{};
+    int after = count_sus();       // وبعده
+    int lost = before - after;     // الـ SUS اللي الحركة دي كانت مكوّنها
+
+    if(move.get_symbol() == 'S') count_s -= lost;
+    else                         count_u -= lost;
+
+    last_num = after;
+    n_moves--;
+    return true;
+}
+
+std::unique_ptr<bgf::Board<char>> SUSXOBoard::clone() const{
+    return std::make_unique<SUSXOBoard>(*this);
 }
 
 
@@ -111,12 +127,15 @@ std::array<std::shared_ptr<bgf::Player<char>>, 2> SUSXOConsole::setup_players() 
         std::string name = prompt_player_name(label);
         bgf::PlayerType type = prompt_player_type(label);
 
-        if(type == bgf::PlayerType::HUMAN){
-            return std::make_shared<bgf::Player<char>>(name, symbol, bgf::PlayerType::HUMAN);
-        } else if (type == bgf::PlayerType::RANDOM){
+        switch(type){
+        case bgf::PlayerType::RANDOM:
             return std::make_shared<bgf::RandomPlayer<char>>(name, symbol);
+        case bgf::PlayerType::AI:
+            return std::make_shared<SUSMinimaxPlayer>(name, symbol);
+        case bgf::PlayerType::HUMAN:
+        default:
+            return std::make_shared<bgf::Player<char>>(name, symbol, bgf::PlayerType::HUMAN);
         }
-        return std::make_shared<bgf::Player<char>>(name, symbol, bgf::PlayerType::HUMAN);
     };
 
     return {
@@ -138,4 +157,73 @@ std::optional<bgf::Move<char>> SUSXOConsole::get_human_move(const bgf::Player<ch
     }
 
     return bgf::Move(x, y, player.get_symbol());
+}
+
+
+SUSMinimaxPlayer::SUSMinimaxPlayer(std::string name, char symbol)
+    : bgf::Player<char>(std::move(name), symbol, bgf::PlayerType::AI) {}
+
+char SUSMinimaxPlayer::opponent_symbol() const{
+    return (symbol == 'S') ? 'U' : 'S';
+}
+
+int SUSMinimaxPlayer::minimax(SUSXOBoard& b, bool maximizing) const{
+    // الحالة النهائية: الـ board اتملا
+    if(b.get_n_moves() == 9){
+        int mine   = (symbol == 'S') ? b.get_score_s() : b.get_score_u();
+        int theirs = (symbol == 'S') ? b.get_score_u() : b.get_score_s();
+        int diff = mine - theirs;
+
+        int outcome = (diff > 0) ? 100 : (diff < 0 ? -100 : 0);
+        return outcome + diff;
+    }
+
+    char turn = maximizing ? symbol : opponent_symbol();
+
+    if(maximizing){
+        int best = std::numeric_limits<int>::min();
+        for(const auto& move : b.get_valid_moves(turn)){
+            b.update_board(move);
+            best = std::max(best, minimax(b, false));
+            b.undo_move(move);
+        }
+        return best;
+    }
+    else{
+        int best = std::numeric_limits<int>::max();
+        for(const auto& move : b.get_valid_moves(turn)){
+            b.update_board(move);
+            best = std::min(best, minimax(b, true));
+            b.undo_move(move);
+        }
+        return best;
+    }
+}
+
+std::optional<bgf::Move<char>> SUSMinimaxPlayer::choose_move(){
+    const bgf::Board<char>* real = get_board_ptr();
+    if(!real) return std::nullopt;
+
+    std::unique_ptr<bgf::Board<char>> sim = real->clone();
+    SUSXOBoard* b = dynamic_cast<SUSXOBoard*>(sim.get());
+    if(!b) return std::nullopt;
+
+    std::vector<bgf::Move<char>> candidates = b->get_valid_moves(symbol);
+    if(candidates.empty()) return std::nullopt;
+
+    int best_score = std::numeric_limits<int>::min();
+    std::optional<bgf::Move<char>> best_move = std::nullopt;
+
+    for(const auto& move : candidates){
+        b->update_board(move);
+        int score = minimax(*b, false);
+        b->undo_move(move);
+
+        if(score > best_score){
+            best_score = score;
+            best_move = move;
+        }
+    }
+
+    return best_move;
 }

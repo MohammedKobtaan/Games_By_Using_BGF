@@ -1,5 +1,4 @@
 #include "Classes.h"
-#include "algorithm"
 
 
 ObstaclesXOBoard::ObstaclesXOBoard() : bgf::Board<char>(6, 6, ' '){}
@@ -103,11 +102,11 @@ std::array<std::shared_ptr<bgf::Player<char>>, 2> ObstaclesXOConsole::setup_play
         bgf::PlayerType type = prompt_player_type(label);
 
         switch (type) {
-        case bgf::PlayerType::RANDOM:
-            return std::make_shared<bgf::RandomPlayer<char>>(name, symbol);
-        case bgf::PlayerType::HUMAN:
-        default:
-            return std::make_shared<bgf::Player<char>>(name, symbol, bgf::PlayerType::HUMAN);
+            case bgf::PlayerType::RANDOM:
+                return std::make_shared<bgf::RandomPlayer<char>>(name, symbol);
+            case bgf::PlayerType::HUMAN:
+            default:
+                return std::make_shared<bgf::Player<char>>(name, symbol, bgf::PlayerType::HUMAN);
         }
     };
 

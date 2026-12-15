@@ -3,6 +3,22 @@
 FourXOBoard::FourXOBoard() : bgf::Board<char>(6, 7, ' '){}
 
 
+bool FourXOBoard::undo_move(const bgf::Move<char>& move){
+    int x = move.get_x();
+    int y = move.get_y();
+
+    if(!in_bounds(x, y) || board[x][y] == ' ') return false;
+
+    board[x][y] = ' ';
+    n_moves--;
+    return true;
+}
+
+std::unique_ptr<bgf::Board<char>> FourXOBoard::clone() const{
+    return std::make_unique<FourXOBoard>(*this);
+}
+
+
 bool FourXOBoard::update_board(const bgf::Move<char>& move) {
     int x = move.get_x();
     int y = move.get_y();
@@ -94,6 +110,8 @@ std::array<std::shared_ptr<bgf::Player<char>>, 2> FourXOConsole::setup_players()
         switch (type) {
         case bgf::PlayerType::RANDOM:
             return std::make_shared<bgf::RandomPlayer<char>>(name, symbol);
+        case bgf::PlayerType::AI:
+            return std::make_shared<FourMinimaxPlayer>(name, symbol);
         case bgf::PlayerType::HUMAN:
         default:
             return std::make_shared<bgf::Player<char>>(name, symbol, bgf::PlayerType::HUMAN);
@@ -138,4 +156,83 @@ void FourXOConsole::display_board_matrix(const std::vector<std::vector<char>>& m
     }
 
     std::cout << std::endl;
+}
+
+
+FourMinimaxPlayer::FourMinimaxPlayer(std::string name, char symbol)
+    : bgf::Player<char>(std::move(name), symbol, bgf::PlayerType::AI) {}
+
+char FourMinimaxPlayer::opponent_symbol() const{
+    return (symbol == 'X') ? 'O' : 'X';
+}
+
+// تقييم الوضع لما العمق يخلص: العمود الأوسط أقوى عمود
+int FourMinimaxPlayer::evaluate(const bgf::Board<char>& b) const{
+    int score = 0;
+
+    for(int x=0 ; x<b.get_rows() ; x++){
+        char c = b.get_cell(x, 3);
+        if(c == symbol)                   score += 3;
+        else if(c == opponent_symbol())   score -= 3;
+    }
+
+    return score;
+}
+
+int FourMinimaxPlayer::minimax(bgf::Board<char>& b, int depth, bool maximizing) const{
+    bgf::Player<char> me(name, symbol, bgf::PlayerType::AI);
+    bgf::Player<char> opp("Opponent", opponent_symbol(), bgf::PlayerType::HUMAN);
+
+    if(b.is_win(me))  return 1000 + depth;      // فوز (الأسرع أحسن)
+    if(b.is_win(opp)) return -1000 - depth;     // خسارة (الأبطأ أحسن)
+    if(b.is_draw(me)) return 0;                 // تعادل
+    if(depth == 0)    return evaluate(b);       // خلص العمق
+
+    char turn = maximizing ? symbol : opponent_symbol();
+
+    if(maximizing){
+        int best = std::numeric_limits<int>::min();
+        for(const auto& move : b.get_valid_moves(turn)){
+            b.update_board(move);
+            best = std::max(best, minimax(b, depth - 1, false));
+            b.undo_move(move);
+        }
+        return best;
+    }
+    else{
+        int best = std::numeric_limits<int>::max();
+        for(const auto& move : b.get_valid_moves(turn)){
+            b.update_board(move);
+            best = std::min(best, minimax(b, depth - 1, true));
+            b.undo_move(move);
+        }
+        return best;
+    }
+}
+
+std::optional<bgf::Move<char>> FourMinimaxPlayer::choose_move(){
+    const bgf::Board<char>* real = get_board_ptr();
+    if(!real) return std::nullopt;
+
+    std::unique_ptr<bgf::Board<char>> sim = real->clone();
+    if(!sim) return std::nullopt;
+
+    std::vector<bgf::Move<char>> candidates = sim->get_valid_moves(symbol);
+    if(candidates.empty()) return std::nullopt;
+
+    int best_score = std::numeric_limits<int>::min();
+    std::optional<bgf::Move<char>> best_move = std::nullopt;
+
+    for(const auto& move : candidates){
+        sim->update_board(move);
+        int score = minimax(*sim, MAX_DEPTH - 1, false);
+        sim->undo_move(move);
+
+        if(score > best_score){
+            best_score = score;
+            best_move = move;
+        }
+    }
+
+    return best_move;
 }

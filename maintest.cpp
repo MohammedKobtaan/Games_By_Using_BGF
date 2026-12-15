@@ -133,10 +133,11 @@ int main()
              << "10. for Pyramid XO\n"
              << "11. for Obstacles XO\n"
              << "12. for ultimate XO\n"
-             << "13. for Memory XO\n";
+             << "13. for Memory XO\n"
+             << "14. for exit\n";
 
         int choice;
-        while(!(cin >> choice) || choice > 13 || choice < 1){
+        while(!(cin >> choice) || choice > 14 || choice < 1){
             cout << "Invaild input\n";
             cin.clear();
             cin.ignore(numeric_limits<streamsize>::max(), '\n');
@@ -195,6 +196,9 @@ int main()
             case 13:
                 play_MemoryXO();
                 break;
+
+            case 14:
+                return 0;
 
             default:
                 break;

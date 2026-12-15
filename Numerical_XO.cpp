@@ -61,14 +61,23 @@ std::vector<bgf::Move<int>> NXOBoard::get_valid_moves(int symbol) const{
 NXOConsole::NXOConsole() : bgf::ConsoleUI<int>(3){}
 
 std::array<std::shared_ptr<bgf::Player<int>>, 2> NXOConsole::setup_players(){
+    display_message("You now play Numerical X O. you must enter ---ODD--- numbers only\n");
+    auto create = [this](std::string label, std::string s) -> std::shared_ptr<bgf::Player<int>>{
+        std::string name = prompt_player_name(label);
+        bgf::PlayerType type = prompt_player_type(s);
 
-
-    display_message("You now play Numerical X O. you must enter odd numbers only\nYour opponent is Random");
-    std::string name = prompt_player_name("odd number player");
+        switch(type){
+            case bgf::PlayerType::RANDOM:
+                return std::make_shared<bgf::RandomPlayer<int>>(name, int{});
+            case bgf::PlayerType::HUMAN:
+            default:
+                return std::make_shared<bgf::Player<int>>(name, int{}, bgf::PlayerType::HUMAN);
+        }
+    };
 
     return {
-        std::make_shared<bgf::Player<int>>(name, int{}, bgf::PlayerType::HUMAN),
-        std::make_shared<bgf::RandomPlayer<int>>("Random", int{})
+        create("Player 1", "1"),
+        create("Player 2", "2")
     };
 }
 

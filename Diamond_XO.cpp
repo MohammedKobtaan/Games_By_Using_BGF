@@ -4,6 +4,22 @@
 DXOBoard::DXOBoard() : bgf::Board<char>(7, 7, ' '){}
 
 
+bool DXOBoard::undo_move(const bgf::Move<char>& move){
+    int x = move.get_x();
+    int y = move.get_y();
+
+    if(!in_bounds(x, y) || board[x][y] == ' ') return false;
+
+    board[x][y] = ' ';
+    n_moves--;
+    return true;
+}
+
+std::unique_ptr<bgf::Board<char>> DXOBoard::clone() const{
+    return std::make_unique<DXOBoard>(*this);
+}
+
+
 bool DXOBoard::update_board(const bgf::Move<char>& move) {
     int x = move.get_x();
     int y = move.get_y();
@@ -18,113 +34,6 @@ bool DXOBoard::update_board(const bgf::Move<char>& move) {
     return true;
 }
 
-
-// bool DXOBoard::is_win(const bgf::Player<char>& player) const {
-//     char symbol = player.get_symbol();
-
-//     bool diagonal=0, horizontal=0, vertical=0;
-//     int _3=0, _4=0;
-//     int x=0;
-//     for(int y=3 ; y>=0 ; y--){
-//         if(board[x][y] == symbol && board[x+1][y+1] == symbol && board[x+2][y+2] == symbol && board[x+3][y+3] == symbol){
-//             _4++;
-//             diagonal = true;
-//         }
-
-//         x++;
-//         if(valid[x][y]){
-//             if(board[x][y] == symbol && board[x+1][y+1] == symbol && board[x+2][y+2] == symbol){
-//                 _3++;
-//                 diagonal = true;
-//             }
-//         }
-//     }
-
-//     x=0;
-//     for(int y=3 ; y<7 ; y++){
-//         if(board[x][y]==symbol && board[x+1][y-1]==symbol && board[x+2][y-2]==symbol && board[x+3][y-3]==symbol){
-//             if(_4 > 0){
-//                 _3++;
-//                 diagonal = true;
-//             }
-//             else {
-//                 _4++;
-//                 diagonal = true;
-//             }
-//         }
-
-//         x++;
-//         if(valid[x][y]){
-//             if(board[x][y]==symbol && board[x+1][y-1]==symbol && board[x+2][y-2]==symbol){
-//                 _3++;
-//                 diagonal = true;
-//             }
-//         }
-//     }
-
-//     for(int x=0 ; x<4 ; x++){
-//         for(int y=2 ; y<5 ; y++){
-//             if(valid[x][y] && valid[x+3][y+3]){
-//                 if(board[x][y]==symbol && board[x+1][y]==symbol && board[x+2][y]==symbol){
-//                     if(board[x+3][y] == symbol){
-//                         if(_4 > 0) {
-//                             _3++;
-//                             vertical=true;
-//                             continue;
-//                         }
-//                         _4++;
-//                         vertical=true;
-//                     }
-
-//                     _3++;
-//                     vertical=true;
-//                 }
-//             }
-//         }
-//     }
-
-//     if(board[2][1]==symbol && board[3][1]==symbol && board[4][1]==symbol) {_3++; vertical=true;}
-//     if(board[3][2]==symbol && board[4][2]==symbol && board[5][2]==symbol) {_3++; vertical=true;}
-//     if(board[4][3]==symbol && board[5][3]==symbol && board[6][3]==symbol) {_3++; vertical=true;}
-//     if(board[3][4]==symbol && board[4][4]==symbol && board[5][4]==symbol) {_3++; vertical=true;}
-//     if(board[2][5]==symbol && board[3][5]==symbol && board[4][5]==symbol) {_3++; vertical=true;}
-
-
-//     for(int x=2 ; x<5 ; x++){
-//         for(int y=0 ; y<4 ; y++){
-//             if(valid[x][y] && valid[x+3][y+3]){
-//                 if(board[x][y]==symbol && board[x][y+1]==symbol && board[x][y+2]==symbol){
-//                     if(board[x][y+3] == symbol){
-//                         if(_4>0){
-//                             _3++;
-//                             horizontal = true;
-//                             continue;
-//                         }
-//                         _4++;
-//                         horizontal = true;
-//                     }
-
-//                     _3++;
-//                     horizontal=true;
-//                 }
-//             }
-//         }
-//     }
-
-//     if(board[1][2]==symbol && board[1][3]==symbol && board[1][4]==symbol) {_3++; horizontal=true;}
-//     if(board[2][3]==symbol && board[2][4]==symbol && board[2][5]==symbol) {_3++; horizontal=true;}
-//     if(board[3][4]==symbol && board[3][5]==symbol && board[3][6]==symbol) {_3++; horizontal=true;}
-//     if(board[4][3]==symbol && board[4][4]==symbol && board[4][5]==symbol) {_3++; horizontal=true;}
-//     if(board[5][2]==symbol && board[5][3]==symbol && board[5][4]==symbol) {_3++; horizontal=true;}
-
-//     if(horizontal + vertical + diagonal >= 2){
-//         if(_3 > 0 && _4 > 0){
-//             return true;
-//         }
-//     }
-
-//     return false;
-// }
 
 bool DXOBoard::is_win(const bgf::Player<char>& player) const {
     char s = player.get_symbol();
@@ -204,11 +113,15 @@ std::array<std::shared_ptr<bgf::Player<char>>, 2> DXOConsole::setup_players() {
         std::string name = prompt_player_name(label);
         bgf::PlayerType type = prompt_player_type(label);
 
-        if(type == bgf::PlayerType::RANDOM){
+        switch(type){
+        case bgf::PlayerType::RANDOM:
             return std::make_shared<bgf::RandomPlayer<char>>(name, symbol);
+        case bgf::PlayerType::AI:
+            return std::make_shared<DXOMinimaxPlayer>(name, symbol);
+        case bgf::PlayerType::HUMAN:
+        default:
+            return std::make_shared<bgf::Player<char>>(name, symbol, bgf::PlayerType::HUMAN);
         }
-
-        return std::make_shared<bgf::Player<char>>(name, symbol, bgf::PlayerType::HUMAN);
     };
 
     return {
@@ -253,4 +166,112 @@ void DXOConsole::display_board_matrix(const std::vector<std::vector<char>>& matr
         }
         std::cout << '\n';
     }
+}
+
+
+DXOMinimaxPlayer::DXOMinimaxPlayer(std::string name, char symbol)
+    : bgf::Player<char>(std::move(name), symbol, bgf::PlayerType::AI) {}
+
+char DXOMinimaxPlayer::opponent_symbol() const{
+    return (symbol == 'X') ? 'O' : 'X';
+}
+
+
+int DXOMinimaxPlayer::evaluate(const bgf::Board<char>& b) const{
+    const int dirs[4][2] = {{0, 1}, {1, 0}, {1, 1}, {1, -1}};
+    int score = 0;
+
+    for(int d = 0 ; d < 4 ; d++){
+        int dx = dirs[d][0];
+        int dy = dirs[d][1];
+
+        for(int x = 0 ; x < b.get_rows() ; x++){
+            for(int y = 0 ; y < b.get_columns() ; y++){
+                char c = b.get_cell(x, y);
+                if(c == ' ') continue;
+
+                // بنعد الخط من أول خانة فيه بس
+                int px = x - dx, py = y - dy;
+                if(b.in_bounds(px, py) && b.get_cell(px, py) == c) continue;
+
+                int len = 0;
+                int cx = x, cy = y;
+                while(b.in_bounds(cx, cy) && b.get_cell(cx, cy) == c){
+                    len++;
+                    cx += dx;
+                    cy += dy;
+                }
+
+                if(len >= 2){
+                    int value = len * len;
+                    score += (c == symbol) ? value : -value;
+                }
+            }
+        }
+    }
+
+    return score;
+}
+
+int DXOMinimaxPlayer::minimax(bgf::Board<char>& b, int remaining, bool maximizing) const{
+    bgf::Player<char> me(name, symbol, bgf::PlayerType::AI);
+    bgf::Player<char> opp("Opponent", opponent_symbol(), bgf::PlayerType::HUMAN);
+
+    if(b.is_win(me))   return 1000 + remaining;     // فوز (الأسرع أحسن)
+    if(b.is_win(opp))  return -1000 - remaining;    // خسارة (الأبطأ أحسن)
+    if(b.is_draw(me))  return 0;                    // تعادل
+    if(remaining == 0) return evaluate(b);          // خلص العمق
+
+    char turn = maximizing ? symbol : opponent_symbol();
+
+    if(maximizing){
+        int best = std::numeric_limits<int>::min();
+        for(const auto& move : b.get_valid_moves(turn)){
+            b.update_board(move);
+            best = std::max(best, minimax(b, remaining - 1, false));
+            b.undo_move(move);
+        }
+        return best;
+    }
+    else{
+        int best = std::numeric_limits<int>::max();
+        for(const auto& move : b.get_valid_moves(turn)){
+            b.update_board(move);
+            best = std::min(best, minimax(b, remaining - 1, true));
+            b.undo_move(move);
+        }
+        return best;
+    }
+}
+
+std::optional<bgf::Move<char>> DXOMinimaxPlayer::choose_move(){
+    const bgf::Board<char>* real = get_board_ptr();
+    if(!real) return std::nullopt;
+
+    std::unique_ptr<bgf::Board<char>> sim = real->clone();
+    if(!sim) return std::nullopt;
+
+    std::vector<bgf::Move<char>> candidates = sim->get_valid_moves(symbol);
+    if(candidates.empty()) return std::nullopt;
+
+    int best_score = std::numeric_limits<int>::min();
+    std::vector<bgf::Move<char>> best_moves;     // كل الحركات المتساوية في أحسن نتيجة
+
+    for(const auto& move : candidates){
+        sim->update_board(move);
+        int score = minimax(*sim, MAX_DEPTH - 1, false);
+        sim->undo_move(move);
+
+        if(score > best_score){
+            best_score = score;
+            best_moves.clear();
+            best_moves.push_back(move);
+        }
+        else if(score == best_score){
+            best_moves.push_back(move);
+        }
+    }
+
+    std::uniform_int_distribution<int> dist(0, static_cast<int>(best_moves.size()) - 1);
+    return best_moves[dist(rng)];
 }

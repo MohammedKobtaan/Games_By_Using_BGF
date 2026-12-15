@@ -6,8 +6,25 @@ WordXOBoard::WordXOBoard() : bgf::Board<char>(3, 3, char{}){
 
     std::string line;
     while(std::getline(file, line)){
+        if(!line.empty() && line.back() == '\r') line.pop_back();
         words.insert(line);
     }
+}
+
+
+bool WordXOBoard::undo_move(const bgf::Move<char>& move){
+    int x = move.get_x();
+    int y = move.get_y();
+
+    if(!in_bounds(x, y) || board[x][y] == char{}) return false;
+
+    board[x][y] = char{};
+    n_moves--;
+    return true;
+}
+
+std::unique_ptr<bgf::Board<char>> WordXOBoard::clone() const{
+    return std::make_unique<WordXOBoard>(*this);
 }
 
 
@@ -23,7 +40,7 @@ bool WordXOBoard::update_board(const bgf::Move<char>& move) {
     
     board[x][y] = symbol;
     n_moves++;
-    return false;
+    return true;
 }
 
 
@@ -81,12 +98,22 @@ WordXOConsole::WordXOConsole() : bgf::ConsoleUI<char>(3){}
 
 
 std::array<std::shared_ptr<bgf::Player<char>>, 2> WordXOConsole::setup_players() {
-    std::string name = prompt_player_name("your");
+    auto create = [this](const std::string& label) -> std::shared_ptr<bgf::Player<char>> {
+        std::string name = prompt_player_name(label);
+        bgf::PlayerType type = prompt_player_type(label);
 
-    return{
-        std::make_shared<bgf::Player<char>>(name, char{}, bgf::PlayerType::HUMAN),
-        std::make_shared<bgf::RandomPlayer<char>>("opponent", char{})
+        switch (type) {
+        case bgf::PlayerType::RANDOM:
+            return std::make_shared<bgf::RandomPlayer<char>>(name, char{});
+        case bgf::PlayerType::AI:
+            return std::make_shared<WordMinimaxPlayer>(name, char{});
+        case bgf::PlayerType::HUMAN:
+        default:
+            return std::make_shared<bgf::Player<char>>(name, char{}, bgf::PlayerType::HUMAN);
+        }
     };
+
+    return { create("Player 1"), create("Player 2") };
 }
 
 
@@ -116,4 +143,65 @@ std::optional<bgf::Move<char>> WordXOConsole::get_human_move(const bgf::Player<c
     }
 
     return bgf::Move(x, y, symbol);
+}
+
+
+WordMinimaxPlayer::WordMinimaxPlayer(std::string name, char symbol)
+    : bgf::Player<char>(std::move(name), symbol, bgf::PlayerType::AI) {}
+
+int WordMinimaxPlayer::minimax(bgf::Board<char>& b, int remaining, bool maximizing) const{
+    if(b.is_win(*this)) return maximizing ? -(1000 + remaining) : (1000 + remaining);
+    if(b.is_draw(*this)) return 0;
+    if(remaining == 0)   return 0;
+
+    if(maximizing){
+        int best = std::numeric_limits<int>::min();
+        for(const auto& move : b.get_valid_moves(symbol)){
+            b.update_board(move);
+            best = std::max(best, minimax(b, remaining - 1, false));
+            b.undo_move(move);
+        }
+        return best;
+    }
+    else{
+        int best = std::numeric_limits<int>::max();
+        for(const auto& move : b.get_valid_moves(symbol)){
+            b.update_board(move);
+            best = std::min(best, minimax(b, remaining - 1, true));
+            b.undo_move(move);
+        }
+        return best;
+    }
+}
+
+std::optional<bgf::Move<char>> WordMinimaxPlayer::choose_move(){
+    const bgf::Board<char>* real = get_board_ptr();
+    if(!real) return std::nullopt;
+
+    std::unique_ptr<bgf::Board<char>> sim = real->clone();
+    if(!sim) return std::nullopt;
+
+    std::vector<bgf::Move<char>> candidates = sim->get_valid_moves(symbol);
+    if(candidates.empty()) return std::nullopt;
+
+    int best_score = std::numeric_limits<int>::min();
+    std::vector<bgf::Move<char>> best_moves;       // كل الحركات المتساوية في أحسن نتيجة
+
+    for(const auto& move : candidates){
+        sim->update_board(move);
+        int score = minimax(*sim, MAX_DEPTH - 1, false);
+        sim->undo_move(move);
+
+        if(score > best_score){
+            best_score = score;
+            best_moves.clear();
+            best_moves.push_back(move);
+        }
+        else if(score == best_score){
+            best_moves.push_back(move);
+        }
+    }
+
+    std::uniform_int_distribution<int> dist(0, static_cast<int>(best_moves.size()) - 1);
+    return best_moves[dist(rng)];
 }

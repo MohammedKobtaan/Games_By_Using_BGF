@@ -3,6 +3,22 @@
 NotXOBoard::NotXOBoard() : bgf::Board<char>(3, 3, char{}){}
 
 
+bool NotXOBoard::undo_move(const bgf::Move<char>& move){
+    int x = move.get_x();
+    int y = move.get_y();
+
+    if(!in_bounds(x, y) || board[x][y] == char{}) return false;
+
+    board[x][y] = char{};
+    --n_moves;
+    return true;
+}
+
+std::unique_ptr<bgf::Board<char>> NotXOBoard::clone() const{
+    return std::make_unique<NotXOBoard>(*this);
+}
+
+
 bool NotXOBoard::update_board(const bgf::Move<char>& move) {
     int x = move.get_x();
     int y = move.get_y();
@@ -66,11 +82,13 @@ std::array<std::shared_ptr<bgf::Player<char>>, 2> NotXOConsole::setup_players() 
         bgf::PlayerType type = prompt_player_type(label);
 
         switch (type) {
-        case bgf::PlayerType::RANDOM:
-            return std::make_shared<bgf::RandomPlayer<char>>(name, symbol);
-        case bgf::PlayerType::HUMAN:
-        default:
-            return std::make_shared<bgf::Player<char>>(name, symbol, bgf::PlayerType::HUMAN);
+            case bgf::PlayerType::RANDOM:
+                return std::make_shared<bgf::RandomPlayer<char>>(name, symbol);
+            case bgf::PlayerType::AI:
+                return std::make_shared<NotXOMinimaxPlayer>(name, symbol);
+            case bgf::PlayerType::HUMAN:
+            default:
+                return std::make_shared<bgf::Player<char>>(name, symbol, bgf::PlayerType::HUMAN);
         }
     };
 
@@ -92,4 +110,71 @@ std::optional<bgf::Move<char>> NotXOConsole::get_human_move(const bgf::Player<ch
     }
 
     return bgf::Move<char>(x, y, player.get_symbol());
+}
+
+
+NotXOMinimaxPlayer::NotXOMinimaxPlayer(std::string name, char symbol)
+    : bgf::Player<char>(std::move(name), symbol, bgf::PlayerType::AI) {}
+
+char NotXOMinimaxPlayer::opponent_symbol() const{
+    return (symbol == 'X') ? 'O' : 'X';
+}
+
+int NotXOMinimaxPlayer::minimax(bgf::Board<char>& b, bool maximizing) const{
+    bgf::Player<char> me(name, symbol, bgf::PlayerType::AI);
+    bgf::Player<char> opp("Opponent", opponent_symbol(), bgf::PlayerType::HUMAN);
+
+    int empties = 9 - b.get_n_moves();          // الخانات الفاضية (بتحدد سرعة النتيجة)
+
+    if(b.is_lose(me))  return -(10 + empties);  // أنا كوّنت خط: خسرت
+    if(b.is_lose(opp)) return  (10 + empties);  // الخصم كوّن خط: كسبت
+    if(empties == 0)   return 0;                // اللوح اتملا: تعادل
+
+    char turn = maximizing ? symbol : opponent_symbol();
+
+    if(maximizing){
+        int best = std::numeric_limits<int>::min();
+        for(const auto& move : b.get_valid_moves(turn)){
+            b.update_board(move);
+            best = std::max(best, minimax(b, false));
+            b.undo_move(move);
+        }
+        return best;
+    }
+    else{
+        int best = std::numeric_limits<int>::max();
+        for(const auto& move : b.get_valid_moves(turn)){
+            b.update_board(move);
+            best = std::min(best, minimax(b, true));
+            b.undo_move(move);
+        }
+        return best;
+    }
+}
+
+std::optional<bgf::Move<char>> NotXOMinimaxPlayer::choose_move(){
+    const bgf::Board<char>* real = get_board_ptr();
+    if(!real) return std::nullopt;
+
+    std::unique_ptr<bgf::Board<char>> sim = real->clone();
+    if(!sim) return std::nullopt;
+
+    std::vector<bgf::Move<char>> candidates = sim->get_valid_moves(symbol);
+    if(candidates.empty()) return std::nullopt;
+
+    int best_score = std::numeric_limits<int>::min();
+    std::optional<bgf::Move<char>> best_move = std::nullopt;
+
+    for(const auto& move : candidates){
+        sim->update_board(move);
+        int score = minimax(*sim, false);
+        sim->undo_move(move);
+
+        if(score > best_score){
+            best_score = score;
+            best_move = move;
+        }
+    }
+
+    return best_move;
 }

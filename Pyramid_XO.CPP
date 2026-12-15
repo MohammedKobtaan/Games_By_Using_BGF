@@ -4,6 +4,25 @@
 PyramidXOBoard::PyramidXOBoard() : bgf::Board<char>(3, 5, ' '){}
 
 
+bool PyramidXOBoard::undo_move(const bgf::Move<char>& move){
+    int x = move.get_x();
+    int y = move.get_y();
+
+    if(!in_bounds(x, y) || board[x][y] == ' '){
+        return false;
+    }
+
+    board[x][y] = ' ';
+    n_moves--;
+    return true;
+}
+
+
+std::unique_ptr<bgf::Board<char>> PyramidXOBoard::clone() const{
+    return std::make_unique<PyramidXOBoard>(*this);
+}
+
+
 bool PyramidXOBoard::update_board(const bgf::Move<char>& move) {
     int x = move.get_x();
     int y = move.get_y();
@@ -67,6 +86,8 @@ std::array<std::shared_ptr<bgf::Player<char>>, 2> PyramidXOConsole::setup_player
         switch (type) {
         case bgf::PlayerType::RANDOM:
             return std::make_shared<bgf::RandomPlayer<char>>(name, symbol);
+        case bgf::PlayerType::AI:
+            return std::make_shared<PyramidXOMinimaxPlayer>(name, symbol);
         case bgf::PlayerType::HUMAN:
         default:
             return std::make_shared<bgf::Player<char>>(name, symbol, bgf::PlayerType::HUMAN);
@@ -116,4 +137,73 @@ void PyramidXOConsole::display_board_matrix(const std::vector<std::vector<char>>
 
         std::cout << '\n';
     }
+}
+
+
+PyramidXOMinimaxPlayer::PyramidXOMinimaxPlayer(std::string name, char symbol) 
+    : bgf::Player<char>(name, symbol, bgf::PlayerType::AI){
+}
+
+
+char PyramidXOMinimaxPlayer::opponent_symbol(char symbol){
+    return (symbol == 'X') ? 'O' : 'X';
+}
+
+
+int PyramidXOMinimaxPlayer::minimax(bgf::Board<char>& board, bool maximizing){
+    bgf::Player<char> me("AI", symbol, bgf::PlayerType::AI);
+    bgf::Player<char> op("someone", opponent_symbol(symbol), bgf::PlayerType::HUMAN);
+
+    int empties = 9 - board.get_n_moves();
+
+    if(board.is_win(me)) return   100+empties ;
+    if(board.is_win(op)) return -(100+empties);
+    if(empties == 0)     return   0;
+
+
+    if(maximizing){
+        int best = std::numeric_limits<int>::min();
+        for(bgf::Move<char>& move : board.get_valid_moves(symbol)){
+            board.update_board(move);
+            best = std::max(best, minimax(board, false));
+            board.undo_move(move);
+        }
+        return best;
+    } else {
+        int best = std::numeric_limits<int>::max();
+        for(bgf::Move<char>& move : board.get_valid_moves(opponent_symbol(symbol))){
+            board.update_board(move);
+            best = std::min(best, minimax(board, true));
+            board.undo_move(move);
+        }
+        return best;
+    }
+}
+
+
+std::optional<bgf::Move<char>> PyramidXOMinimaxPlayer::choose_move(){
+    const bgf::Board<char>* b = get_board_ptr();
+    if(!b) return std::nullopt;
+
+    std::unique_ptr<bgf::Board<char>> board = b->clone();
+    if(!board) return std::nullopt;
+
+    std::vector<bgf::Move<char>> moves = board->get_valid_moves(symbol);
+    if(moves.empty()) return std::nullopt;
+
+    int best_score = std::numeric_limits<int>::min();
+    std::optional<bgf::Move<char>> best_move = std::nullopt;
+
+    for(bgf::Move<char>& move : moves){
+        board->update_board(move);
+        int best = minimax(*board, false);
+        board->undo_move(move);
+
+        if(best > best_score){
+            best_score = best;
+            best_move = move;
+        }
+    }
+
+    return best_move;
 }

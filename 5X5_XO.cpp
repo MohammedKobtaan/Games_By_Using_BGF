@@ -3,6 +3,23 @@
 _5XOBoard::_5XOBoard() : bgf::Board<char>(5, 5, ' '){}
 
 
+bool _5XOBoard::undo_move(const bgf::Move<char>& move){
+    int x = move.get_x();
+    int y = move.get_y();
+
+    if(!in_bounds(x, y) || board[x][y] == ' ') return false;
+
+    board[x][y] = ' ';
+    n_moves--;
+    check(move);       // بتعيد عدّ ثلاثيات صاحب الحركة بعد المسح
+    return true;
+}
+
+std::unique_ptr<bgf::Board<char>> _5XOBoard::clone() const{
+    return std::make_unique<_5XOBoard>(*this);
+}
+
+
 bool _5XOBoard::update_board(const bgf::Move<char>& move) {
     int x = move.get_x();
     int y = move.get_y();
@@ -124,6 +141,7 @@ std::array<std::shared_ptr<bgf::Player<char>>, 2> _5XOConsole::setup_players() {
         case bgf::PlayerType::RANDOM:
             return std::make_shared<bgf::RandomPlayer<char>>(name, symbol);
         case bgf::PlayerType::AI:
+            return std::make_shared<_5XOMinimaxPlayer>(name, symbol);
         default:
             return std::make_shared<bgf::Player<char>>(name, symbol, bgf::PlayerType::HUMAN);
         }
@@ -168,4 +186,80 @@ void _5XOConsole::display_board_matrix(const std::vector<std::vector<char>>& mat
     }
 
     std::cout << std::endl;
+}
+
+
+_5XOMinimaxPlayer::_5XOMinimaxPlayer(std::string name, char symbol)
+    : bgf::Player<char>(std::move(name), symbol, bgf::PlayerType::AI) {}
+
+char _5XOMinimaxPlayer::opponent_symbol() const{
+    return (symbol == 'X') ? 'O' : 'X';
+}
+
+// تقييم الوضع الحالي: نقطي - نقط الخصم
+int _5XOMinimaxPlayer::evaluate(const _5XOBoard& b) const{
+    int mine   = (symbol == 'X') ? b.get_score_x() : b.get_score_o();
+    int theirs = (symbol == 'X') ? b.get_score_o() : b.get_score_x();
+    return mine - theirs;
+}
+
+int _5XOMinimaxPlayer::minimax(_5XOBoard& b, int remaining, bool maximizing) const{
+    // الحالة النهائية: اللوحة خلصت (24 حركة)
+    if(b.get_n_moves() == 24){
+        int diff = evaluate(b);
+        int outcome = (diff > 0) ? 100 : (diff < 0 ? -100 : 0);
+        return outcome + diff;
+    }
+
+    // خلص العمق: قيّم الوضع الحالي
+    if(remaining == 0) return evaluate(b);
+
+    char turn = maximizing ? symbol : opponent_symbol();
+
+    if(maximizing){
+        int best = std::numeric_limits<int>::min();
+        for(const auto& move : b.get_valid_moves(turn)){
+            b.update_board(move);
+            best = std::max(best, minimax(b, remaining - 1, false));
+            b.undo_move(move);
+        }
+        return best;
+    }
+    else{
+        int best = std::numeric_limits<int>::max();
+        for(const auto& move : b.get_valid_moves(turn)){
+            b.update_board(move);
+            best = std::min(best, minimax(b, remaining - 1, true));
+            b.undo_move(move);
+        }
+        return best;
+    }
+}
+
+std::optional<bgf::Move<char>> _5XOMinimaxPlayer::choose_move(){
+    const bgf::Board<char>* real = get_board_ptr();
+    if(!real) return std::nullopt;
+
+    std::unique_ptr<bgf::Board<char>> sim = real->clone();
+    _5XOBoard* b = dynamic_cast<_5XOBoard*>(sim.get());
+    if(!b) return std::nullopt;
+
+    std::vector<bgf::Move<char>> candidates = b->get_valid_moves(symbol);
+    if(candidates.empty()) return std::nullopt;
+
+    int best_score = std::numeric_limits<int>::min();
+    std::optional<bgf::Move<char>> best_move = std::nullopt;
+
+    for(const auto& move : candidates){
+        b->update_board(move);
+        int score = minimax(*b, MAX_DEPTH - 1, false);
+        b->undo_move(move);
+
+        if(score > best_score){
+            best_score = score;
+            best_move = move;
+        }
+    }
+
+    return best_move;
 }
